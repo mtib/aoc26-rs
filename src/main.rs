@@ -34,8 +34,13 @@ fn main() {
         .find(|d| d.to_number() == day_num)
         .expect("Day not implemented");
 
-    let input =
-        fs::read_to_string(format!("input/day{:02}.txt", day_num)).expect("Cannot read input file");
+    let input = match fs::read_to_string(format!("input/day{:02}.txt", day_num)) {
+        Ok(input) => input,
+        _ => {
+            println!("input missing");
+            return;
+        }
+    };
 
     for part in PARTS {
         if !(part_setting.runs_part(&part)) {
@@ -70,7 +75,7 @@ impl RunResult {
 fn format_result(result: Option<RunResult>, day_num: u8, part: &Part) -> String {
     match result {
         Some(r) => r.format(day_num, part),
-        None => format!(""),
+        None => format!("day {} part {} not implemented", day_num, part.to_num()),
     }
 }
 
