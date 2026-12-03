@@ -38,3 +38,31 @@ impl PartSetting {
         }
     }
 }
+
+impl<'a> TryFrom<&'a str> for PartSetting {
+    type Error = String;
+
+    fn try_from(value: &'a str) -> Result<Self, Self::Error> {
+        match value {
+            "1" => Ok(PartSetting::Part(Part::First)),
+            "2" => Ok(PartSetting::Part(Part::Second)),
+            _ => Err(format!("invalid part value \"{}\"", value)),
+        }
+    }
+}
+
+#[derive(Default)]
+pub enum DaySelect {
+    #[default]
+    All,
+    Day(u8),
+}
+
+impl DaySelect {
+    pub fn contains(&self, day: &dyn DaySolution) -> bool {
+        match self {
+            DaySelect::All => true,
+            DaySelect::Day(number) => *number == day.to_number(),
+        }
+    }
+}

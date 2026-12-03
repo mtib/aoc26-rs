@@ -1,7 +1,7 @@
 use std::{env, fs, time::Instant};
 
 use crate::{
-    common::{DaySolution, PARTS, Part, PartSetting},
+    common::{DaySelect, DaySolution, PARTS, Part, PartSetting},
     days::get_days,
 };
 
@@ -11,46 +11,85 @@ mod days;
 fn main() {
     let args: Vec<String> = env::args().collect();
     let days = get_days();
-    let day_num: u8 = args.get(1).map(|d| d.parse().unwrap()).unwrap_or(
-        days.iter()
-            .max_by_key(|d| d.to_number())
-            .unwrap()
-            .to_number(),
-    );
-
-    let part_setting = args
-        .get(2)
-        .map(|p| {
-            PartSetting::Part(match p.as_str() {
-                "1" => Part::First,
-                "2" => Part::Second,
-                _ => panic!("Invalid part arg"),
-            })
-        })
+    let day_select = args
+        .get(1)
+        .map(|d| DaySelect::Day(d.parse().unwrap()))
         .unwrap_or_default();
 
-    let day_impl = days
-        .iter()
-        .find(|d| d.to_number() == day_num)
-        .expect("Day not implemented");
-
-    let input = match fs::read_to_string(format!("input/day{:02}.txt", day_num)) {
-        Ok(input) => input,
-        _ => {
-            println!("input missing");
-            return;
+    let part_setting = {
+        let part_setting = match day_select {
+            DaySelect::All => Ok(PartSetting::Both),
+            _ => args
+                .get(2)
+                .map(|p| PartSetting::try_from(p.as_str()))
+                .unwrap_or(Ok(PartSetting::Both)),
+        };
+        match part_setting {
+            Ok(setting) => setting,
+            Err(message) => {
+                println!("{}", message);
+                return;
+            }
         }
     };
 
-    for part in PARTS {
-        if !(part_setting.runs_part(&part)) {
-            continue;
+    let days = {
+        let mut days: Vec<&Box<dyn DaySolution>> = days
+            .iter()
+            .filter(|d| day_select.contains(d.as_ref()))
+            .collect();
+        days.sort_by_key(|day| day.to_number());
+        days.into_boxed_slice()
+    };
+
+    if days.len() == 0 {
+        println!("no day implementation matches your selection");
+        return;
+    }
+
+    let mut results = vec![];
+    for day in days {
+        let day_num = day.to_number();
+        let input = match fs::read_to_string(format!("input/day{:02}.txt", day_num)) {
+            Ok(input) => input,
+            _ => {
+                println!("input missing");
+                return;
+            }
+        };
+
+        for part in PARTS {
+            if !(part_setting.runs_part(&part)) {
+                continue;
+            }
+            let result = run(day.as_ref(), &part, &input);
+            println!("{}", format_result(&result, day_num, &part));
+            if let Some(result) = result {
+                results.push(result);
+            }
         }
-        let result = run(day_impl.as_ref(), &part, &input);
-        println!("{}", format_result(result, day_num, &part))
+    }
+
+    #[cfg(not(debug_assertions))]
+    if results.len() > 1 {
+        let (total_micros, real_time_micros) =
+            results
+                .iter()
+                .fold((0u128, 0u128), |(total, real_time), result| {
+                    (
+                        total + (result.total_duration_micros / result.iterations as u128),
+                        real_time + result.total_duration_micros,
+                    )
+                });
+        println!(
+            "sum of benchmarks {} (real time {})",
+            format_duration(total_micros),
+            format_duration(real_time_micros)
+        );
     }
 }
 
+#[derive(Debug)]
 struct RunResult {
     value: i64,
     iterations: usize,
@@ -60,23 +99,38 @@ struct RunResult {
 impl RunResult {
     fn format(&self, day_num: u8, part: &Part) -> String {
         match self.iterations {
-            1 => format!("day {} part {} => {}", day_num, part.to_num(), self.value),
+            1 => format!(
+                "day {} part {} => {}",
+                day_num,
+                part.to_num(),
+                format_result_number(self.value)
+            ),
             _ => format!(
                 "day {} part {} => {} in {}",
                 day_num,
                 part.to_num(),
-                self.value,
+                format_result_number(self.value),
                 format_duration(self.total_duration_micros / self.iterations as u128)
             ),
         }
     }
 }
 
-fn format_result(result: Option<RunResult>, day_num: u8, part: &Part) -> String {
+impl std::fmt::Display for RunResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&format_result_number(self.value))
+    }
+}
+
+fn format_result(result: &Option<RunResult>, day_num: u8, part: &Part) -> String {
     match result {
         Some(r) => r.format(day_num, part),
         None => format!("day {} part {} not implemented", day_num, part.to_num()),
     }
+}
+
+fn format_result_number(value: i64) -> String {
+    format!("\x1B[33;1m{}\x1B[0m", value)
 }
 
 #[cfg(debug_assertions)]
@@ -100,7 +154,11 @@ fn run(day_impl: &dyn DaySolution, part: &Part, input: &str) -> Option<RunResult
     let mut iterations = 0;
     let mut total_duration_micros = 0;
     let mut result = None;
-    while iterations < 1000 && global_start.elapsed().as_secs() < 10 {
+    loop {
+        let global_seconds_elapsed = global_start.elapsed().as_secs();
+        if iterations >= 1000 && global_seconds_elapsed > 3 || iterations >= 10 {
+            break;
+        }
         let start_time = Instant::now();
         result = Some(match part {
             Part::First => day_impl.run_first(&input),
