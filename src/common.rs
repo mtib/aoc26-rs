@@ -1,0 +1,40 @@
+pub trait DaySolution {
+    fn to_number(&self) -> u8;
+    fn run_first(&self, input: &str) -> Option<i64>;
+    fn run_second(&self, input: &str) -> Option<i64>;
+}
+
+pub enum Part {
+    First,
+    Second,
+}
+
+pub const PARTS: [Part; 2] = [Part::First, Part::Second];
+
+impl Part {
+    pub fn to_num(&self) -> u8 {
+        match self {
+            Part::First => 1,
+            Part::Second => 2,
+        }
+    }
+}
+
+#[derive(Default)]
+pub enum PartSetting {
+    Part(Part),
+    #[default]
+    Both,
+}
+
+impl PartSetting {
+    pub fn runs_part(&self, part: &Part) -> bool {
+        self.runs_part_number(part.to_num())
+    }
+    pub fn runs_part_number(&self, part_number: u8) -> bool {
+        match self {
+            PartSetting::Part(part) => part_number == part.to_num(),
+            PartSetting::Both => true,
+        }
+    }
+}
