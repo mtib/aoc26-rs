@@ -11,10 +11,20 @@ mod days;
 fn main() {
     let args: Vec<String> = env::args().collect();
     let days = get_days();
-    let day_select = args
-        .get(1)
-        .map(|d| DaySelect::Day(d.parse().unwrap()))
-        .unwrap_or_default();
+    let day_select = {
+        let day_select = args
+            .get(1)
+            .map(|d| d.parse().map(|d| DaySelect::Day(d)))
+            .unwrap_or(Ok(DaySelect::All));
+
+        match day_select {
+            Ok(d) => d,
+            Err(e) => {
+                println!("invalid day: {}", e);
+                return;
+            }
+        }
+    };
 
     let part_setting = {
         let part_setting = match day_select {
