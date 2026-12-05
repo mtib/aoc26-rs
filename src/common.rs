@@ -1,7 +1,13 @@
 pub trait DaySolution {
     fn to_number(&self) -> u8;
-    fn run_first(&self, input: &str) -> Option<i64>;
-    fn run_second(&self, input: &str) -> Option<i64>;
+    #[allow(unused)]
+    fn run_first(&self, input: &str) -> Option<i64> {
+        None
+    }
+    #[allow(unused)]
+    fn run_second(&self, input: &str) -> Option<i64> {
+        None
+    }
 }
 
 pub enum Part {

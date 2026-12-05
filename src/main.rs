@@ -63,7 +63,7 @@ fn main() {
         let input = match fs::read_to_string(format!("input/day{:02}.txt", day_num)) {
             Ok(input) => input,
             _ => {
-                println!("input missing");
+                println!("input missing for day {}", day_num);
                 return;
             }
         };
