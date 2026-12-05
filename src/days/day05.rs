@@ -129,8 +129,43 @@ impl DaySolution for Day {
         Some(recipes.keys().sum())
     }
 
-    fn run_second(&self, _input: &str) -> Option<i64> {
-        None
+    fn run_second(&self, input: &str) -> Option<i64> {
+        let btns = ButtonList::try_from(input).unwrap();
+
+        let mut recipes: HashMap<i64, Box<[&Button]>> = HashMap::new();
+
+        let mut new_found: Vec<(i64, Box<[&Button]>)> = vec![(0, Box::new([]))];
+
+        new_found.iter().for_each(|(num, recipe)| {
+            recipes.insert(*num, recipe.clone());
+        });
+
+        loop {
+            let mut last_tried = new_found;
+            new_found = vec![];
+            last_tried.sort_by_key(|&(num, _)| num);
+            last_tried.dedup_by_key(|&mut (num, _)| num);
+
+            for next_btn in btns.0.iter() {
+                for (num, recipe) in last_tried.iter() {
+                    let new_num = next_btn.apply(*num);
+                    if recipes.contains_key(&new_num) || !(0..10000i64).contains(&new_num) {
+                        continue;
+                    }
+                    let mut new_recipe = recipe.to_vec();
+                    new_recipe.push(next_btn);
+                    let slice = new_recipe.into_boxed_slice();
+                    new_found.push((new_num, slice.clone()));
+                    recipes.insert(new_num, slice);
+                }
+            }
+
+            if new_found.is_empty() {
+                break;
+            }
+        }
+
+        Some(recipes.keys().sum())
     }
 }
 
