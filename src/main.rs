@@ -82,19 +82,21 @@ fn main() {
 
     #[cfg(not(debug_assertions))]
     if results.len() > 1 {
-        let (total_micros, real_time_micros) =
-            results
-                .iter()
-                .fold((0u128, 0u128), |(total, real_time), result| {
-                    (
-                        total + (result.total_duration_micros / result.iterations as u128),
-                        real_time + result.total_duration_micros,
-                    )
-                });
+        let (total_micros, real_time_micros, total_iterations) = results.iter().fold(
+            (0u128, 0u128, 0usize),
+            |(total, real_time, iterations), result| {
+                (
+                    total + (result.total_duration_micros / result.iterations as u128),
+                    real_time + result.total_duration_micros,
+                    iterations + result.iterations,
+                )
+            },
+        );
         println!(
-            "sum of benchmarks {} (real time {})",
+            "\x1B[90m∑ {} (real time {} {}\x1B[90m)\x1B[0m",
             format_duration(total_micros),
-            format_duration(real_time_micros)
+            format_duration(real_time_micros),
+            format_iterations_muted(total_iterations),
         );
     }
 }
@@ -110,17 +112,18 @@ impl RunResult {
     fn format(&self, day_num: u8, part: &Part) -> String {
         match self.iterations {
             1 => format!(
-                "day {} part {} => {}",
+                "D{}.{} => {}",
                 day_num,
                 part.to_num(),
                 format_result_number(self.value)
             ),
             _ => format!(
-                "day {} part {} => {} in {}",
+                "D{}.{} => {} {}/it {}",
                 day_num,
                 part.to_num(),
                 format_result_number(self.value),
-                format_duration(self.total_duration_micros / self.iterations as u128)
+                format_duration(self.total_duration_micros / self.iterations as u128),
+                format_iterations_muted(self.iterations),
             ),
         }
     }
@@ -141,6 +144,10 @@ fn format_result(result: &Option<RunResult>, day_num: u8, part: &Part) -> String
 
 fn format_result_number(value: i64) -> String {
     format!("\x1B[33;1m{}\x1B[0m", value)
+}
+
+fn format_iterations_muted(value: usize) -> String {
+    format!("\x1B[90m{}it\x1B[0m", value)
 }
 
 #[cfg(debug_assertions)]
@@ -166,7 +173,7 @@ fn run(day_impl: &dyn DaySolution, part: &Part, input: &str) -> Option<RunResult
     let mut result = None;
     loop {
         let global_seconds_elapsed = global_start.elapsed().as_secs();
-        if iterations >= 1000 && global_seconds_elapsed > 3 || iterations >= 10 {
+        if iterations >= 1000 || global_seconds_elapsed > 1 && iterations >= 10 {
             break;
         }
         let start_time = Instant::now();
@@ -187,10 +194,10 @@ fn run(day_impl: &dyn DaySolution, part: &Part, input: &str) -> Option<RunResult
 
 fn format_duration(elapsed_micros: u128) -> String {
     if elapsed_micros < 1_000 {
-        format!("{} µs", elapsed_micros)
+        format!("{}µs", elapsed_micros)
     } else if elapsed_micros < 1_000_000 {
-        format!("{} ms", elapsed_micros / 1_000)
+        format!("{}ms", elapsed_micros / 1_000)
     } else {
-        format!("{} s", elapsed_micros / 1_000_000)
+        format!("{}s", elapsed_micros / 1_000_000)
     }
 }
