@@ -192,8 +192,142 @@ impl DaySolution for Day {
         Some(*map.positions.get(&(index, index)).unwrap())
     }
 
-    fn run_second(&self, _input: &str) -> Option<i64> {
-        None
+    fn run_second(&self, input: &str) -> Option<i64> {
+        let mut connections = Connections::new();
+
+        {
+            let line_pairs = Day::parse(input);
+
+            for line in line_pairs.iter() {
+                let left = line.left;
+                for right in &line.right {
+                    connections.add_pair(left, *right);
+                }
+            }
+
+            debug_assert_eq!(
+                4,
+                connections
+                    .ids()
+                    .filter(|&id| connections.is_corner(id))
+                    .count()
+            );
+        };
+
+        let map = Map::new(&connections);
+
+        let position_pins: Vec<(i64, (i64, i64))> =
+            vec![(1, (47, 30)), (2, (29, 59)), (3, (56, 35))];
+        let reversed_map = {
+            let mut reversed_map = HashMap::<i64, (i64, i64)>::new();
+            for (&pos, &id) in map.positions.iter() {
+                reversed_map.insert(id, pos);
+            }
+            reversed_map
+        };
+
+        fn tuple_minus(a: (i64, i64), b: (i64, i64)) -> (i64, i64) {
+            (a.0 - b.0, a.1 - b.1)
+        }
+
+        #[derive(Clone, Debug)]
+        enum Operation {
+            Noop,
+            Rotate(u8),
+            Flip,
+            Translate(i64, i64),
+        }
+
+        fn rotate_ccw_around_zero(tuple: (i64, i64)) -> (i64, i64) {
+            // 2,1 -> 1,-2
+            (tuple.1, -tuple.0)
+        }
+
+        impl Operation {
+            fn apply(&self, tuple: (i64, i64)) -> (i64, i64) {
+                return match self {
+                    Operation::Noop => tuple,
+                    Operation::Rotate(i) => {
+                        let mut tuple = tuple;
+                        for _ in 0..*i {
+                            tuple = rotate_ccw_around_zero(tuple);
+                        }
+                        tuple
+                    }
+                    Operation::Flip => (tuple.1, tuple.0),
+                    Operation::Translate(x, y) => (tuple.0 + x, tuple.1 + y),
+                };
+            }
+
+            fn apply_ordered(operations: &[Self], tuple: (i64, i64)) -> (i64, i64) {
+                let mut tuple = tuple;
+                for operation in operations {
+                    tuple = operation.apply(tuple);
+                }
+                tuple
+            }
+        }
+
+        fn find_adjustment_operations(
+            position_pins: &Vec<(i64, (i64, i64))>,
+            reversed_map: &HashMap<i64, (i64, i64)>,
+        ) -> Vec<Operation> {
+            let operation_attempts = {
+                let base = vec![
+                    vec![Operation::Noop],
+                    vec![Operation::Rotate(1)],
+                    vec![Operation::Rotate(2)],
+                    vec![Operation::Rotate(3)],
+                ];
+
+                let mut operations = vec![];
+                operations.extend(base.iter().cloned());
+                operations.extend(base.into_iter().map(|mut v| {
+                    v.push(Operation::Flip);
+                    v
+                }));
+
+                operations
+            };
+
+            'try_operations: for mut operations in operation_attempts {
+                let mut offsets = {
+                    let operations = operations.as_slice();
+                    position_pins.iter().map(|(id, pos)| {
+                        let mut raw_pos = *reversed_map.get(id).unwrap();
+
+                        for operation in operations.iter() {
+                            raw_pos = operation.apply(raw_pos);
+                        }
+
+                        tuple_minus(*pos, raw_pos)
+                    })
+                };
+
+                let mut last_offset = offsets.next().unwrap();
+                for offset in offsets {
+                    if offset != last_offset {
+                        continue 'try_operations;
+                    }
+                    last_offset = offset;
+                }
+
+                // all have the same offset;
+                operations.push(Operation::Translate(last_offset.0, last_offset.1));
+
+                return operations;
+            }
+
+            unreachable!()
+        }
+
+        let adjustment_operations = find_adjustment_operations(&position_pins, &reversed_map);
+
+        let goal_raw_position = reversed_map.get(&2026).unwrap().clone();
+        let mapped_goal_position =
+            Operation::apply_ordered(&adjustment_operations, goal_raw_position);
+
+        Some(mapped_goal_position.0 * 100 + mapped_goal_position.1)
     }
 }
 
