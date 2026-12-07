@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::common::DaySolution;
+use crate::day::{DayNumbered, Part1Solver, Part2Solver};
 
 pub struct Day;
 
@@ -22,8 +22,14 @@ impl Day {
     }
 }
 
-impl DaySolution for Day {
-    fn run_first(&self, input: &str) -> Option<i64> {
+impl DayNumbered for Day {
+    fn to_number(&self) -> u8 {
+        1
+    }
+}
+
+impl Part1Solver for Day {
+    fn run(&self, input: &str) -> Option<i64> {
         let result = Day::counted_lines(input)
             .iter()
             .rev()
@@ -33,7 +39,11 @@ impl DaySolution for Day {
         Some(result)
     }
 
-    fn run_second(&self, input: &str) -> Option<i64> {
+    type Output = i64;
+}
+
+impl Part2Solver for Day {
+    fn run(&self, input: &str) -> Option<i64> {
         let result = Day::counted_lines(input)
             .iter()
             .take(3)
@@ -42,7 +52,5 @@ impl DaySolution for Day {
         Some(result)
     }
 
-    fn to_number(&self) -> u8 {
-        1
-    }
+    type Output = i64;
 }

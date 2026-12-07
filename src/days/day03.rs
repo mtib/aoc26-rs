@@ -1,13 +1,16 @@
-use crate::common::DaySolution;
+use crate::day::{DayNumbered, Part1Solver, Part2Solver};
 
 pub struct Day;
 
-impl DaySolution for Day {
+impl DayNumbered for Day {
     fn to_number(&self) -> u8 {
         3
     }
+}
 
-    fn run_first(&self, input: &str) -> Option<i64> {
+impl Part1Solver for Day {
+    type Output = i64;
+    fn run(&self, input: &str) -> Option<i64> {
         let lines: Box<[Box<[char]>]> = input
             .split('\n')
             .filter(|line| !line.is_empty())
@@ -44,8 +47,11 @@ impl DaySolution for Day {
 
         Some(count)
     }
+}
 
-    fn run_second(&self, input: &str) -> Option<i64> {
+impl Part2Solver for Day {
+    type Output = i64;
+    fn run(&self, input: &str) -> Option<i64> {
         let lines: Box<[Box<[char]>]> = input
             .split('\n')
             .filter(|line| !line.is_empty())
@@ -98,7 +104,7 @@ impl DaySolution for Day {
 
 #[cfg(test)]
 mod test {
-    use crate::{common::DaySolution, days::day03::Day};
+    use crate::{day::DaySolution, days::day03::Day};
 
     const TWO_1: &str = "\
 #...#..

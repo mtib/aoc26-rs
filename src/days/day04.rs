@@ -1,4 +1,4 @@
-use crate::common::DaySolution;
+use crate::day::{DayNumbered, Part1Solver, Part2Solver};
 
 pub struct Day;
 
@@ -26,12 +26,15 @@ impl Day {
     }
 }
 
-impl DaySolution for Day {
+impl DayNumbered for Day {
     fn to_number(&self) -> u8 {
         4
     }
+}
 
-    fn run_first(&self, input: &str) -> Option<i64> {
+impl Part1Solver for Day {
+    type Output = i64;
+    fn run(&self, input: &str) -> Option<i64> {
         let total = input
             .lines()
             .map(|line| Day::determine_barcode_length(line) as i64)
@@ -39,15 +42,17 @@ impl DaySolution for Day {
 
         Some(total)
     }
-
-    fn run_second(&self, input: &str) -> Option<i64> {
+}
+impl Part2Solver for Day {
+    type Output = i64;
+    fn run(&self, input: &str) -> Option<i64> {
         Some(Day::determine_barcode_length(&input.replace("\n", "")) as i64)
     }
 }
 
 #[cfg(test)]
 mod test {
-    use crate::common::DaySolution;
+    use crate::day::DaySolution;
 
     pub const D: super::Day = super::Day {};
 

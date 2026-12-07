@@ -3,7 +3,7 @@ use std::{
     ops::{Div, Index},
 };
 
-use crate::common::DaySolution;
+use crate::day::{DayNumbered, Part1Solver, Part2Solver};
 
 pub struct Day;
 
@@ -87,12 +87,15 @@ impl<'a> TryFrom<&'a str> for ButtonList {
     }
 }
 
-impl DaySolution for Day {
+impl DayNumbered for Day {
     fn to_number(&self) -> u8 {
         5
     }
+}
 
-    fn run_first(&self, input: &str) -> Option<i64> {
+impl Part1Solver for Day {
+    type Output = i64;
+    fn run(&self, input: &str) -> Option<i64> {
         let btns = ButtonList::try_from(input).unwrap();
 
         let mut recipes: HashMap<i64, Box<[&Button]>> = HashMap::new();
@@ -126,8 +129,11 @@ impl DaySolution for Day {
 
         Some(recipes.keys().sum())
     }
+}
 
-    fn run_second(&self, input: &str) -> Option<i64> {
+impl Part2Solver for Day {
+    type Output = i64;
+    fn run(&self, input: &str) -> Option<i64> {
         let btns = ButtonList::try_from(input).unwrap();
 
         let mut recipes: HashMap<i64, Box<[&Button]>> = HashMap::new();
@@ -169,7 +175,7 @@ impl DaySolution for Day {
 
 #[cfg(test)]
 mod tests {
-    use crate::days::day05::{
+    use super::{
         Button::{self, Append, Backspace, Divide, Multiply},
         ButtonList,
     };

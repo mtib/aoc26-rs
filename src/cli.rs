@@ -1,30 +1,4 @@
-pub trait DaySolution {
-    fn to_number(&self) -> u8;
-    #[allow(unused)]
-    fn run_first(&self, input: &str) -> Option<i64> {
-        None
-    }
-    #[allow(unused)]
-    fn run_second(&self, input: &str) -> Option<i64> {
-        None
-    }
-}
-
-pub enum Part {
-    First,
-    Second,
-}
-
-pub const PARTS: [Part; 2] = [Part::First, Part::Second];
-
-impl Part {
-    pub fn to_num(&self) -> u8 {
-        match self {
-            Part::First => 1,
-            Part::Second => 2,
-        }
-    }
-}
+use crate::{day::DayNumbered, part::Part};
 
 #[derive(Default)]
 pub enum PartSetting {
@@ -58,17 +32,17 @@ impl<'a> TryFrom<&'a str> for PartSetting {
 }
 
 #[derive(Default)]
-pub enum DaySelect {
+pub enum DaySetting {
     #[default]
     All,
     Day(u8),
 }
 
-impl DaySelect {
-    pub fn contains(&self, day: &dyn DaySolution) -> bool {
+impl DaySetting {
+    pub fn contains<D: DayNumbered + ?Sized>(&self, day: &D) -> bool {
         match self {
-            DaySelect::All => true,
-            DaySelect::Day(number) => *number == day.to_number(),
+            DaySetting::All => true,
+            DaySetting::Day(number) => *number == day.to_number(),
         }
     }
 }

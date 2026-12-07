@@ -1,12 +1,16 @@
-use std::{env, fs, time::Instant};
+use std::{env, fmt::Display, fs, time::Instant};
 
+use crate::days::StringDaySolution;
 use crate::{
-    common::{DaySelect, DaySolution, PARTS, Part, PartSetting},
+    cli::{DaySetting, PartSetting},
     days::get_days,
+    part::{PARTS, Part},
 };
 
-pub mod common;
+mod cli;
+pub mod day;
 mod days;
+mod part;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -14,8 +18,8 @@ fn main() {
     let day_select = {
         let day_select = args
             .get(1)
-            .map(|d| d.parse().map(DaySelect::Day))
-            .unwrap_or(Ok(DaySelect::All));
+            .map(|d| d.parse().map(DaySetting::Day))
+            .unwrap_or(Ok(DaySetting::All));
 
         match day_select {
             Ok(d) => d,
@@ -28,7 +32,7 @@ fn main() {
 
     let part_setting = {
         let part_setting = match day_select {
-            DaySelect::All => Ok(PartSetting::Both),
+            DaySetting::All => Ok(PartSetting::Both),
             _ => args
                 .get(2)
                 .map(|p| PartSetting::try_from(p.as_str()))
@@ -44,8 +48,8 @@ fn main() {
     };
 
     let days = {
-        let mut days: Vec<&Box<dyn DaySolution>> = days
-            .iter()
+        let mut days: Vec<Box<dyn StringDaySolution>> = days
+            .into_iter()
             .filter(|d| day_select.contains(d.as_ref()))
             .collect();
         days.sort_by_key(|day| day.to_number());
@@ -103,7 +107,7 @@ fn main() {
 
 #[derive(Debug)]
 struct RunResult {
-    value: i64,
+    value: String,
     iterations: usize,
     total_duration_micros: u128,
 }
@@ -115,13 +119,13 @@ impl RunResult {
                 "D{}.{} => {}",
                 day_num,
                 part.to_num(),
-                format_result_number(self.value)
+                format_result_value(&self.value)
             ),
             _ => format!(
                 "D{}.{} => {} {}/it {}",
                 day_num,
                 part.to_num(),
-                format_result_number(self.value),
+                format_result_value(&self.value),
                 format_duration(self.total_duration_micros / self.iterations as u128),
                 format_iterations_muted(self.iterations),
             ),
@@ -131,7 +135,7 @@ impl RunResult {
 
 impl std::fmt::Display for RunResult {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&format_result_number(self.value))
+        f.write_str(&format_result_value(&self.value))
     }
 }
 
@@ -142,7 +146,7 @@ fn format_result(result: &Option<RunResult>, day_num: u8, part: &Part) -> String
     }
 }
 
-fn format_result_number(value: i64) -> String {
+fn format_result_value(value: impl Display) -> String {
     format!("\x1B[33;1m{}\x1B[0m", value)
 }
 
@@ -151,7 +155,7 @@ fn format_iterations_muted(value: usize) -> String {
 }
 
 #[cfg(debug_assertions)]
-fn run(day_impl: &dyn DaySolution, part: &Part, input: &str) -> Option<RunResult> {
+fn run(day_impl: &dyn StringDaySolution, part: &Part, input: &str) -> Option<RunResult> {
     let start_time = Instant::now();
     let result = match part {
         Part::First => day_impl.run_first(input),
@@ -166,7 +170,7 @@ fn run(day_impl: &dyn DaySolution, part: &Part, input: &str) -> Option<RunResult
 }
 
 #[cfg(not(debug_assertions))]
-fn run(day_impl: &dyn DaySolution, part: &Part, input: &str) -> Option<RunResult> {
+fn run(day_impl: &dyn StringDaySolution, part: &Part, input: &str) -> Option<RunResult> {
     let global_start = Instant::now();
     let mut iterations = 0;
     let mut total_duration_micros = 0;
