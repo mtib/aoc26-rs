@@ -1,4 +1,6 @@
-use crate::{day::DayNumbered, part::Part};
+use std::env;
+
+use crate::part::{DayScope, Part, PartScope};
 
 #[derive(Default)]
 pub enum PartSetting {
@@ -8,12 +10,9 @@ pub enum PartSetting {
 }
 
 impl PartSetting {
-    pub fn runs_part(&self, part: &Part) -> bool {
-        self.runs_part_number(part.to_num())
-    }
-    pub fn runs_part_number(&self, part_number: u8) -> bool {
+    pub fn contains<S: PartScope + ?Sized>(&self, scope: &S) -> bool {
         match self {
-            PartSetting::Part(part) => part_number == part.to_num(),
+            PartSetting::Part(part) => *part == scope.part(),
             PartSetting::Both => true,
         }
     }
@@ -39,10 +38,51 @@ pub enum DaySetting {
 }
 
 impl DaySetting {
-    pub fn contains<D: DayNumbered + ?Sized>(&self, day: &D) -> bool {
+    pub fn contains<S: DayScope + ?Sized>(&self, scope: &S) -> bool {
         match self {
             DaySetting::All => true,
-            DaySetting::Day(number) => *number == day.to_number(),
+            DaySetting::Day(number) => *number == scope.day(),
         }
     }
+}
+
+pub struct Settings {
+    days: DaySetting,
+    parts: PartSetting,
+}
+
+impl Settings {
+    pub fn contains<S: DayScope + PartScope + ?Sized>(&self, scope: &S) -> bool {
+        self.days.contains(scope) && self.parts.contains(scope)
+    }
+}
+
+pub fn parse_env() -> Result<Settings, String> {
+    let args: Vec<String> = env::args().collect();
+    let day_select = {
+        let day_select = args
+            .get(1)
+            .map(|d| d.parse().map(DaySetting::Day))
+            .unwrap_or(Ok(DaySetting::All));
+
+        match day_select {
+            Ok(d) => d,
+            Err(e) => {
+                return Err(format!("invalid day: {}", e));
+            }
+        }
+    };
+
+    let part_setting = match day_select {
+        DaySetting::All => Ok(PartSetting::Both),
+        _ => args
+            .get(2)
+            .map(|p| PartSetting::try_from(p.as_str()))
+            .unwrap_or(Ok(PartSetting::Both)),
+    }?;
+
+    Ok(Settings {
+        days: day_select,
+        parts: part_setting,
+    })
 }

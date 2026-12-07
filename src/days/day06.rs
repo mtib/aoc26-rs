@@ -5,10 +5,6 @@ use std::{
 
 use regex::Regex;
 
-use crate::day::{DayNumbered, Part1Solver, Part2Solver};
-
-pub struct Day;
-
 struct Line {
     left: i64,
     right: Box<[i64]>,
@@ -136,25 +132,23 @@ impl Map {
 static LINE_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?<left>\d+)-(?<right>((\d+),)*(\d+))$").unwrap());
 
-impl Day {
-    fn parse(input: &str) -> Vec<Line> {
-        input
-            .lines()
-            .filter(|l| !l.is_empty())
-            .map(|line| {
-                let caps = LINE_REGEX.captures(line).unwrap();
-                let left = caps.name("left").unwrap().as_str().parse().unwrap();
-                let right = caps
-                    .name("right")
-                    .unwrap()
-                    .as_str()
-                    .split(",")
-                    .map(|part| part.parse().unwrap())
-                    .collect();
-                Line { left, right }
-            })
-            .collect()
-    }
+fn parse(input: &str) -> Vec<Line> {
+    input
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|line| {
+            let caps = LINE_REGEX.captures(line).unwrap();
+            let left = caps.name("left").unwrap().as_str().parse().unwrap();
+            let right = caps
+                .name("right")
+                .unwrap()
+                .as_str()
+                .split(",")
+                .map(|part| part.parse().unwrap())
+                .collect();
+            Line { left, right }
+        })
+        .collect()
 }
 
 fn tuple_minus(a: (i64, i64), b: (i64, i64)) -> (i64, i64) {
@@ -252,95 +246,80 @@ fn find_adjustment_operations(
     unreachable!()
 }
 
-impl DayNumbered for Day {
-    fn to_number(&self) -> u8 {
-        6
-    }
+pub fn part_1(input: &str) -> Option<i64> {
+    let mut connections = Connections::new();
+
+    {
+        let line_pairs = parse(input);
+
+        for line in line_pairs.iter() {
+            let left = line.left;
+            for right in &line.right {
+                connections.add_pair(left, *right);
+            }
+        }
+
+        debug_assert_eq!(
+            4,
+            connections
+                .ids()
+                .filter(|&id| connections.is_corner(id))
+                .count()
+        );
+    };
+
+    let map = Map::new(&connections);
+    let index = (map.size as i64 - 1) / 2;
+
+    Some(*map.positions.get(&(index, index)).unwrap())
 }
 
-impl Part1Solver for Day {
-    type Output = i64;
-    fn run(&self, input: &str) -> Option<i64> {
-        let mut connections = Connections::new();
+pub fn part_2(input: &str) -> Option<String> {
+    let mut connections = Connections::new();
 
-        {
-            let line_pairs = Day::parse(input);
+    {
+        let line_pairs = parse(input);
 
-            for line in line_pairs.iter() {
-                let left = line.left;
-                for right in &line.right {
-                    connections.add_pair(left, *right);
-                }
+        for line in line_pairs.iter() {
+            let left = line.left;
+            for right in &line.right {
+                connections.add_pair(left, *right);
             }
+        }
 
-            debug_assert_eq!(
-                4,
-                connections
-                    .ids()
-                    .filter(|&id| connections.is_corner(id))
-                    .count()
-            );
-        };
+        debug_assert_eq!(
+            4,
+            connections
+                .ids()
+                .filter(|&id| connections.is_corner(id))
+                .count()
+        );
+    };
 
-        let map = Map::new(&connections);
-        let index = (map.size as i64 - 1) / 2;
+    let map = Map::new(&connections);
 
-        Some(*map.positions.get(&(index, index)).unwrap())
-    }
-}
+    let position_pins: Vec<(i64, (i64, i64))> = vec![(1, (47, 30)), (2, (29, 59)), (3, (56, 35))];
+    let reversed_map = {
+        let mut reversed_map = HashMap::<i64, (i64, i64)>::new();
+        for (&pos, &id) in map.positions.iter() {
+            reversed_map.insert(id, pos);
+        }
+        reversed_map
+    };
 
-impl Part2Solver for Day {
-    type Output = String;
-    fn run(&self, input: &str) -> Option<String> {
-        let mut connections = Connections::new();
+    let adjustment_operations = find_adjustment_operations(&position_pins, &reversed_map);
 
-        {
-            let line_pairs = Day::parse(input);
+    let goal_raw_position = *reversed_map.get(&2026).unwrap();
+    let mapped_goal_position = Operation::apply_ordered(&adjustment_operations, goal_raw_position);
 
-            for line in line_pairs.iter() {
-                let left = line.left;
-                for right in &line.right {
-                    connections.add_pair(left, *right);
-                }
-            }
-
-            debug_assert_eq!(
-                4,
-                connections
-                    .ids()
-                    .filter(|&id| connections.is_corner(id))
-                    .count()
-            );
-        };
-
-        let map = Map::new(&connections);
-
-        let position_pins: Vec<(i64, (i64, i64))> =
-            vec![(1, (47, 30)), (2, (29, 59)), (3, (56, 35))];
-        let reversed_map = {
-            let mut reversed_map = HashMap::<i64, (i64, i64)>::new();
-            for (&pos, &id) in map.positions.iter() {
-                reversed_map.insert(id, pos);
-            }
-            reversed_map
-        };
-
-        let adjustment_operations = find_adjustment_operations(&position_pins, &reversed_map);
-
-        let goal_raw_position = *reversed_map.get(&2026).unwrap();
-        let mapped_goal_position =
-            Operation::apply_ordered(&adjustment_operations, goal_raw_position);
-
-        Some(format!(
-            "{},{}",
-            mapped_goal_position.0, mapped_goal_position.1
-        ))
-    }
+    Some(format!(
+        "{},{}",
+        mapped_goal_position.0, mapped_goal_position.1
+    ))
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::days::day06::Day;
 
     #[test]
     fn parse() {
@@ -352,7 +331,7 @@ mod tests {
         ]
         .iter()
         .for_each(|(input, expect_left, expect_right)| {
-            let result = Day::parse(input);
+            let result = super::parse(input);
             let result = &result[0];
             assert_eq!(expect_left, &result.left, "{}", input);
             assert_eq!(expect_right, &Vec::from(result.right.clone()), "{}", input);
