@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use crate::common::DaySolution;
 
-const WAYPOINTS: &'static str = "roygbv";
+const WAYPOINTS: &str = "roygbv";
 
 pub struct Day {
     #[allow(dead_code)]
@@ -95,19 +95,16 @@ impl DaySolution for Day {
 
         let mut pos = 0;
         for w in "rvbgyo".chars() {
-            match counts.get(&w) {
-                Some(count) => {
-                    let next_at_index = self.cycle_index(w);
-                    let current_cycle_index = pos % self.len as i64;
+            if let Some(count) = counts.get(&w) {
+                let next_at_index = self.cycle_index(w);
+                let current_cycle_index = pos % self.len as i64;
 
-                    let step = if next_at_index > current_cycle_index {
-                        next_at_index - current_cycle_index
-                    } else {
-                        self.len as i64 + next_at_index - current_cycle_index
-                    };
-                    pos += step + (count - 1).max(0) * self.len as i64;
-                }
-                None => {}
+                let step = if next_at_index > current_cycle_index {
+                    next_at_index - current_cycle_index
+                } else {
+                    self.len as i64 + next_at_index - current_cycle_index
+                };
+                pos += step + (count - 1).max(0) * self.len as i64;
             }
         }
 

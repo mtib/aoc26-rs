@@ -14,7 +14,7 @@ fn main() {
     let day_select = {
         let day_select = args
             .get(1)
-            .map(|d| d.parse().map(|d| DaySelect::Day(d)))
+            .map(|d| d.parse().map(DaySelect::Day))
             .unwrap_or(Ok(DaySelect::All));
 
         match day_select {
@@ -52,7 +52,7 @@ fn main() {
         days.into_boxed_slice()
     };
 
-    if days.len() == 0 {
+    if days.is_empty() {
         println!("no day implementation matches your selection");
         return;
     }
@@ -154,8 +154,8 @@ fn format_iterations_muted(value: usize) -> String {
 fn run(day_impl: &dyn DaySolution, part: &Part, input: &str) -> Option<RunResult> {
     let start_time = Instant::now();
     let result = match part {
-        Part::First => day_impl.run_first(&input),
-        Part::Second => day_impl.run_second(&input),
+        Part::First => day_impl.run_first(input),
+        Part::Second => day_impl.run_second(input),
     }?;
     let end_time = Instant::now();
     Some(RunResult {

@@ -94,7 +94,7 @@ impl Map {
         {
             for x in 0..size as i64 {
                 for y in 0..size as i64 {
-                    if positions.get(&(x, y)).is_none() {
+                    if !positions.contains_key(&(x, y)) {
                         let above = positions.get(&(x, y - 1));
                         let left = positions.get(&(x - 1, y));
 
@@ -106,8 +106,7 @@ impl Map {
                                 // We are "inside" (or right or bottom edge or bottom right corner)
                                 *above_edges
                                     .intersection(left_edges)
-                                    .filter(|id| !placed_ids.contains(id))
-                                    .next()
+                                    .find(|id| !placed_ids.contains(id))
                                     .unwrap()
                             }
                             (Some(neighbor), None) | (None, Some(neighbor)) => {
@@ -117,8 +116,7 @@ impl Map {
                                     .iter()
                                     .copied()
                                     .filter(|&id| connections.get_connection_count(id) < 4)
-                                    .filter(|id| !placed_ids.contains(id))
-                                    .next()
+                                    .find(|id| !placed_ids.contains(id))
                                     .unwrap()
                             }
                             _ => unreachable!("by construction"),
@@ -245,7 +243,7 @@ impl DaySolution for Day {
 
         impl Operation {
             fn apply(&self, tuple: (i64, i64)) -> (i64, i64) {
-                return match self {
+                match self {
                     Operation::Noop => tuple,
                     Operation::Rotate(i) => {
                         let mut tuple = tuple;
@@ -256,7 +254,7 @@ impl DaySolution for Day {
                     }
                     Operation::Flip => (tuple.1, tuple.0),
                     Operation::Translate(x, y) => (tuple.0 + x, tuple.1 + y),
-                };
+                }
             }
 
             fn apply_ordered(operations: &[Self], tuple: (i64, i64)) -> (i64, i64) {
@@ -269,7 +267,7 @@ impl DaySolution for Day {
         }
 
         fn find_adjustment_operations(
-            position_pins: &Vec<(i64, (i64, i64))>,
+            position_pins: &[(i64, (i64, i64))],
             reversed_map: &HashMap<i64, (i64, i64)>,
         ) -> Vec<Operation> {
             let operation_attempts = {
@@ -323,7 +321,7 @@ impl DaySolution for Day {
 
         let adjustment_operations = find_adjustment_operations(&position_pins, &reversed_map);
 
-        let goal_raw_position = reversed_map.get(&2026).unwrap().clone();
+        let goal_raw_position = *reversed_map.get(&2026).unwrap();
         let mapped_goal_position =
             Operation::apply_ordered(&adjustment_operations, goal_raw_position);
 

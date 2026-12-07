@@ -100,7 +100,7 @@ impl DaySolution for Day {
 mod test {
     use crate::{common::DaySolution, days::day03::Day};
 
-    const TWO_1: &'static str = "\
+    const TWO_1: &str = "\
 #...#..
 .......
 ..#...#
@@ -109,21 +109,21 @@ mod test {
 .......
 ..#...#";
 
-    const TWO_2: &'static str = "\
+    const TWO_2: &str = "\
 .##..
 .##.#
 .....
 #.##.
 ..##.";
 
-    const FIVE: &'static str = "\
+    const FIVE: &str = "\
 #.#.#
 .....
 #.#.#
 .....
 #.#.#";
 
-    const THIRTY: &'static str = "\
+    const THIRTY: &str = "\
 #####
 #####
 #####

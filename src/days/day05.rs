@@ -59,9 +59,7 @@ impl<'a> TryFrom<&'a str> for ButtonList {
                     ["mult", "append", "divide", "replace", "oct", "bksp"]
                         .into_iter()
                         .find_map(|name| {
-                            let Some(hit) = capture.name(name) else {
-                                return None;
-                            };
+                            let hit = capture.name(name)?;
 
                             Some(match name {
                                 "mult" => Button::Multiply(hit.as_str().parse().unwrap()),
