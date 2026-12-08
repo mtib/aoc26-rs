@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let settings = parse_env()?;
 
-    let results: Box<[(RunResult, &StringPartImplementation)]> = all_implementations
+    let results = all_implementations
         .iter()
         .map(|implementation| {
             if !settings.contains(implementation) {
@@ -43,15 +43,19 @@ fn main() -> Result<(), Box<dyn Error>> {
             run(implementation, &input)
         })
         .zip(&all_implementations)
-        .filter(|(r, _)| !r.is_skipped())
-        .collect();
+        .filter(|(r, _)| !r.is_skipped());
+
+    let results = {
+        let mut collected_results: Vec<_> = Vec::with_capacity(all_implementations.len());
+        for (result, implementation) in results {
+            println!("{}", format_result(&result, implementation));
+            collected_results.push((result, implementation));
+        }
+        collected_results
+    };
 
     if results.is_empty() {
         eprintln!("no implementation matches selection");
-    }
-
-    for (result, implementation) in results.iter() {
-        println!("{}", format_result(result, implementation));
     }
 
     #[cfg(not(debug_assertions))]

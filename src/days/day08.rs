@@ -22,6 +22,16 @@ pub fn part_1(input: &str) -> String {
     password[(password_start - 1)..(password_start - 1 + password_length)].to_string()
 }
 
+pub fn part_2(input: &str) -> String {
+    let mut input = input.lines().map(|line| line.split(": ").nth(1).unwrap());
+    let seed = input.next().unwrap();
+    let password_start: usize =
+        100000000000000usize + input.next().unwrap().parse::<usize>().unwrap();
+    let password_length: usize = input.next().unwrap().parse().unwrap();
+
+    format!("wip|{}|{}|{}", seed, password_start, password_length)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

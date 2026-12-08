@@ -53,5 +53,6 @@ pub fn get_implementations() -> Vec<StringPartImplementation> {
         make_value(7, 1, day07::part_1),
         make_value(7, 2, day07::part_2),
         make_value(8, 1, day08::part_1),
+        make_value(8, 2, day08::part_2),
     ]
 }
