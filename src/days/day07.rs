@@ -159,6 +159,12 @@ fn compute_positions<'a>(input: &'a str, until: &Location) -> HashMap<Location<'
         // todo
     }
 
+    // realize I'm entering this territory:
+    // https://www.reddit.com/r/adventofcode/s/9w4TtPmn6Y
+    // and my time is too valuable for it, so I'll use
+    // https://docs.rs/z3/latest/z3/
+    // when I get around to it instead
+
     let positions: RwLock<HashMap<Location, Position>> = RwLock::new(HashMap::with_capacity(800));
 
     'outer: while !positions.read().unwrap().contains_key(until) {
