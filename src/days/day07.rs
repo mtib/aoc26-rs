@@ -1,10 +1,12 @@
 use std::{
     collections::{HashMap, HashSet},
     fmt::Display,
+    ops::{Add, Mul},
     sync::{LazyLock, RwLock},
 };
 
 use regex::Regex;
+use z3::{Solver, ast::Real};
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone)]
 pub struct Position(i64, i64);
@@ -31,7 +33,7 @@ enum Relationship<'a> {
 
 impl<'a> Relationship<'a> {
     #[allow(dead_code)]
-    fn as_id(&'a self) -> &'a Location<'a> {
+    fn as_id(&self) -> &Location<'_> {
         match self {
             Relationship::Constant { id, position: _ } => id,
             Relationship::Offset {
@@ -40,6 +42,18 @@ impl<'a> Relationship<'a> {
                 relative_to: _,
             } => id,
             Relationship::Between { id, relative_to: _ } => id,
+        }
+    }
+
+    fn locations(&self) -> Vec<&Location<'_>> {
+        match self {
+            Relationship::Constant { id, position: _ } => vec![id],
+            Relationship::Offset {
+                id,
+                offset: _,
+                relative_to,
+            } => vec![id, relative_to],
+            Relationship::Between { id, relative_to } => vec![id, &relative_to.0, &relative_to.1],
         }
     }
 }
@@ -93,77 +107,95 @@ fn parse_line(line: &str) -> Relationship<'_> {
     }
 }
 
+fn solve_position(input: &str, target: &Location) -> Position {
+    let unplaced_statements: HashSet<_> = input
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(parse_line)
+        .collect();
+
+    let mut bag_of_positions = HashMap::<Location, (z3::ast::Real, z3::ast::Real)>::new();
+
+    let solver = Solver::new();
+
+    fn make_rational(num: i64) -> z3::ast::Real {
+        z3::ast::Real::from_rational(num, 1)
+    }
+
+    unplaced_statements.iter().for_each(|statement| {
+        statement.locations().into_iter().for_each(|location| {
+            bag_of_positions.entry(location.clone()).or_insert((
+                Real::fresh_const(&format!("{}.x", location.0)),
+                Real::fresh_const(&format!("{}.y", location.0)),
+            ));
+        });
+
+        match statement {
+            Relationship::Constant { id, position } => {
+                let (id_x, id_y) = bag_of_positions.get(id).unwrap();
+                solver.assert(id_x.eq(make_rational(position.0)));
+                solver.assert(id_y.eq(make_rational(position.1)));
+            }
+            Relationship::Offset {
+                id,
+                offset,
+                relative_to,
+            } => {
+                let (id_x, id_y) = bag_of_positions.get(id).unwrap();
+                let (other_x, other_y) = bag_of_positions.get(relative_to).unwrap();
+
+                solver.assert((id_x - make_rational(offset.0)).eq(other_x));
+                solver.assert((id_y - make_rational(offset.1)).eq(other_y));
+            }
+            Relationship::Between { id, relative_to } => {
+                let (center_x, center_y) = bag_of_positions.get(id).unwrap();
+                let (other_x_sum, other_y_sum): (Vec<&Real>, Vec<&Real>) =
+                    [&relative_to.0, &relative_to.1]
+                        .into_iter()
+                        .map(|id| {
+                            let parts = bag_of_positions.get(id).unwrap();
+
+                            (&parts.0, &parts.1)
+                        })
+                        .unzip();
+
+                [(center_x, other_x_sum), (center_y, other_y_sum)]
+                    .into_iter()
+                    .for_each(|(center, other)| {
+                        solver.assert(
+                            other
+                                .into_iter()
+                                .fold(make_rational(0), |acc, value| acc.add(value))
+                                .eq(center.mul(make_rational(2))),
+                        );
+                    });
+            }
+        }
+    });
+
+    fn pair_of_reals_to_position(reals: (Real, Real)) -> Position {
+        let x = Real::as_rational(&reals.0).unwrap();
+        let x = x.0 / x.1;
+        let y = Real::as_rational(&reals.1).unwrap();
+        let y = y.0 / y.1;
+
+        Position(x, y)
+    }
+
+    let position = solver
+        .solutions(bag_of_positions.get(target).unwrap(), true)
+        .next()
+        .unwrap();
+
+    pair_of_reals_to_position(position)
+}
+
 fn compute_positions<'a>(input: &'a str, until: &Location) -> HashMap<Location<'a>, Position> {
     let mut unplaced_statements: HashSet<_> = input
         .lines()
         .filter(|line| !line.is_empty())
         .map(parse_line)
         .collect();
-
-    // deal with lines
-    {
-        // a-b-c a-d-c => b=d
-        let mut duplicate_lines = HashMap::<(Location, Location), HashSet<Location>>::new();
-        for unplaced_statement in unplaced_statements.iter() {
-            if let Relationship::Between { id, relative_to } = unplaced_statement {
-                let key = if relative_to.0 <= relative_to.1 {
-                    relative_to.clone()
-                } else {
-                    (relative_to.1.clone(), relative_to.0.clone())
-                };
-
-                duplicate_lines
-                    .entry(key)
-                    .and_modify(|c| {
-                        c.insert(id.clone());
-                    })
-                    .or_insert(HashSet::from_iter(vec![id.clone()]));
-            }
-        }
-        duplicate_lines
-            .iter()
-            .filter(|(_, identical_locations)| identical_locations.len() >= 2)
-            .for_each(|(_, identical_locations)| {
-                let mut iter = identical_locations.iter();
-                let mut last = iter.next().unwrap();
-                for next in iter {
-                    unplaced_statements.insert(Relationship::Offset {
-                        id: next.clone(),
-                        offset: (0, 0),
-                        relative_to: last.clone(),
-                    });
-                    last = next;
-                }
-            });
-
-        // there could be more here:
-        // a-b-c & a-b-d => c=d
-    }
-
-    // deal with triangles
-    {
-        // a-b-c c+x=d a-e-d => b+y=e
-        // todo
-    }
-
-    // deal with quads
-    {
-        // a-b-c d-e-f a+x=d c+y=f => b+z=e
-        // a-b-c d-e-f a+x=d b+y=e => c+z=f
-        // a-b-c d-e-f a+x=d b+y=f => my head hurts
-        // todo
-    }
-
-    // cry
-    {
-        // todo
-    }
-
-    // realize I'm entering this territory:
-    // https://www.reddit.com/r/adventofcode/s/9w4TtPmn6Y
-    // and my time is too valuable for it, so I'll use
-    // https://docs.rs/z3/latest/z3/
-    // when I get around to it instead
 
     let positions: RwLock<HashMap<Location, Position>> = RwLock::new(HashMap::with_capacity(800));
 
@@ -279,10 +311,6 @@ pub fn part_1(input: &str) -> Position {
 }
 
 pub fn part_2(input: &str) -> Position {
-    let _ = input;
-    /*
     let target = Location("X");
-    compute_position(input, &target)
-    */
-    Position(0, 0)
+    solve_position(input, &target)
 }
