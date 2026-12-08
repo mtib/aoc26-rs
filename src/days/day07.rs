@@ -1,12 +1,12 @@
 use std::{
     collections::{HashMap, HashSet},
     fmt::Display,
-    ops::{Add, Mul},
+    ops::Mul,
     sync::{LazyLock, RwLock},
 };
 
 use regex::Regex;
-use z3::{Solver, ast::Real};
+use z3::Solver;
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone)]
 pub struct Position(i64, i64);
@@ -54,6 +54,22 @@ impl<'a> Relationship<'a> {
                 relative_to,
             } => vec![id, relative_to],
             Relationship::Between { id, relative_to } => vec![id, &relative_to.0, &relative_to.1],
+        }
+    }
+
+    /// true if the position of all locations is guaranteed integer
+    fn is_int(&self) -> bool {
+        match self {
+            Relationship::Constant { id: _, position: _ } => true,
+            Relationship::Offset {
+                id: _,
+                offset: _,
+                relative_to: _,
+            } => false,
+            Relationship::Between {
+                id: _,
+                relative_to: _,
+            } => false,
         }
     }
 }
@@ -107,6 +123,97 @@ fn parse_line(line: &str) -> Relationship<'_> {
     }
 }
 
+enum Z3Position {
+    Integer { x: z3::ast::Int, y: z3::ast::Int },
+    Real { x: z3::ast::Real, y: z3::ast::Real },
+}
+
+impl Z3Position {
+    fn new_named_int(name: &str) -> Z3Position {
+        Self::Integer {
+            x: z3::ast::Int::fresh_const(&format!("{}_x", name)),
+            y: z3::ast::Int::fresh_const(&format!("{}_y", name)),
+        }
+    }
+    fn new_named_real(name: &str) -> Z3Position {
+        Self::Real {
+            x: z3::ast::Real::fresh_const(&format!("{}_x", name)),
+            y: z3::ast::Real::fresh_const(&format!("{}_y", name)),
+        }
+    }
+
+    fn as_int_tuple(&self) -> (&z3::ast::Int, &z3::ast::Int) {
+        match self {
+            Z3Position::Integer { x, y } => (x, y),
+            Z3Position::Real { x: _, y: _ } => unimplemented!(),
+        }
+    }
+
+    fn x_as_real(&self) -> z3::ast::Real {
+        match self {
+            Z3Position::Integer { x, y: _ } => x.to_real(),
+            Z3Position::Real { x, y: _ } => x.to_owned(),
+        }
+    }
+
+    fn y_as_real(&self) -> z3::ast::Real {
+        match self {
+            Z3Position::Integer { x: _, y } => y.to_real(),
+            Z3Position::Real { x: _, y } => y.to_owned(),
+        }
+    }
+
+    fn assert_eq(&self, solver: &Solver, position: &Position) {
+        match self {
+            Z3Position::Integer { x, y } => {
+                solver.assert(x.eq(position.0));
+                solver.assert(y.eq(position.1));
+            }
+            Z3Position::Real { x, y } => {
+                solver.assert(x.eq(z3::ast::Int::from_i64(position.0).to_real()));
+                solver.assert(y.eq(z3::ast::Int::from_i64(position.1).to_real()));
+            }
+        }
+    }
+
+    fn assert_offset(&self, solver: &Solver, offset: (i64, i64), other: &Z3Position) {
+        if let (
+            Z3Position::Integer {
+                x: self_x,
+                y: self_y,
+            },
+            Z3Position::Integer {
+                x: other_x,
+                y: other_y,
+            },
+        ) = (self, other)
+        {
+            solver.assert((self_x - offset.0).eq(other_x));
+            solver.assert((self_y - offset.1).eq(other_y));
+        } else {
+            solver.assert(
+                (self.x_as_real() - z3::ast::Int::from_i64(offset.0).to_real())
+                    .eq(other.x_as_real()),
+            );
+            solver.assert(
+                (self.y_as_real() - z3::ast::Int::from_i64(offset.1).to_real())
+                    .eq(other.y_as_real()),
+            );
+        }
+    }
+
+    fn assert_between(&self, solver: &Solver, others: (&Z3Position, &Z3Position)) {
+        solver.assert(
+            (self.x_as_real().mul(z3::ast::Int::from_i64(2).to_real()))
+                .eq(others.0.x_as_real() + others.1.x_as_real()),
+        );
+        solver.assert(
+            (self.y_as_real().mul(z3::ast::Int::from_i64(2).to_real()))
+                .eq(others.0.y_as_real() + others.1.y_as_real()),
+        );
+    }
+}
+
 fn solve_position(input: &str, target: &Location) -> Position {
     let unplaced_statements: HashSet<_> = input
         .lines()
@@ -114,80 +221,58 @@ fn solve_position(input: &str, target: &Location) -> Position {
         .map(parse_line)
         .collect();
 
-    let mut bag_of_positions = HashMap::<Location, (z3::ast::Real, z3::ast::Real)>::new();
+    let mut bag_of_positions = HashMap::<Location, Z3Position>::new();
 
     let solver = Solver::new();
 
-    fn make_rational(num: i64) -> z3::ast::Real {
-        z3::ast::Real::from_rational(num, 1)
-    }
-
     unplaced_statements.iter().for_each(|statement| {
         statement.locations().into_iter().for_each(|location| {
-            bag_of_positions.entry(location.clone()).or_insert((
-                Real::fresh_const(&format!("{}.x", location.0)),
-                Real::fresh_const(&format!("{}.y", location.0)),
-            ));
+            if bag_of_positions.contains_key(location) {
+                return;
+            }
+            let use_int = statement.is_int() || location == target;
+            let z3_position = if use_int {
+                Z3Position::new_named_int(location.0)
+            } else {
+                Z3Position::new_named_real(location.0)
+            };
+            bag_of_positions.insert(location.clone(), z3_position);
         });
 
         match statement {
             Relationship::Constant { id, position } => {
-                let (id_x, id_y) = bag_of_positions.get(id).unwrap();
-                solver.assert(id_x.eq(make_rational(position.0)));
-                solver.assert(id_y.eq(make_rational(position.1)));
+                bag_of_positions
+                    .get(id)
+                    .unwrap()
+                    .assert_eq(&solver, position);
             }
             Relationship::Offset {
                 id,
                 offset,
                 relative_to,
             } => {
-                let (id_x, id_y) = bag_of_positions.get(id).unwrap();
-                let (other_x, other_y) = bag_of_positions.get(relative_to).unwrap();
+                let id = bag_of_positions.get(id).unwrap();
+                let other = bag_of_positions.get(relative_to).unwrap();
 
-                solver.assert((id_x - make_rational(offset.0)).eq(other_x));
-                solver.assert((id_y - make_rational(offset.1)).eq(other_y));
+                id.assert_offset(&solver, *offset, other);
             }
             Relationship::Between { id, relative_to } => {
-                let (center_x, center_y) = bag_of_positions.get(id).unwrap();
-                let (other_x_sum, other_y_sum): (Vec<&Real>, Vec<&Real>) =
-                    [&relative_to.0, &relative_to.1]
-                        .into_iter()
-                        .map(|id| {
-                            let parts = bag_of_positions.get(id).unwrap();
-
-                            (&parts.0, &parts.1)
-                        })
-                        .unzip();
-
-                [(center_x, other_x_sum), (center_y, other_y_sum)]
-                    .into_iter()
-                    .for_each(|(center, other)| {
-                        solver.assert(
-                            other
-                                .into_iter()
-                                .fold(make_rational(0), |acc, value| acc.add(value))
-                                .eq(center.mul(make_rational(2))),
-                        );
-                    });
+                let center = bag_of_positions.get(id).unwrap();
+                let others = (
+                    bag_of_positions.get(&relative_to.0).unwrap(),
+                    bag_of_positions.get(&relative_to.1).unwrap(),
+                );
+                center.assert_between(&solver, others);
             }
         }
     });
 
-    fn pair_of_reals_to_position(reals: (Real, Real)) -> Position {
-        let x = Real::as_rational(&reals.0).unwrap();
-        let x = x.0 / x.1;
-        let y = Real::as_rational(&reals.1).unwrap();
-        let y = y.0 / y.1;
-
-        Position(x, y)
-    }
-
     let position = solver
-        .solutions(bag_of_positions.get(target).unwrap(), true)
+        .solutions(bag_of_positions.get(target).unwrap().as_int_tuple(), true)
         .next()
         .unwrap();
 
-    pair_of_reals_to_position(position)
+    Position(position.0.as_i64().unwrap(), position.1.as_i64().unwrap())
 }
 
 fn compute_positions<'a>(input: &'a str, until: &Location) -> HashMap<Location<'a>, Position> {
