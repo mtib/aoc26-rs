@@ -11,14 +11,14 @@ fn cycle_index(color: char) -> i64 {
         'g' => 3,
         'b' => 4,
         'v' => 5,
-        _ => panic!("invalid color"),
+        _ => panic!("invalid color: '{:?}'", color),
     }
 }
 
 pub fn part_1(input: &str) -> Option<i64> {
     let mut pos: i64 = 0;
 
-    for char in input.chars() {
+    for char in input.chars().filter(|c| !c.is_whitespace()) {
         let next_at_index = cycle_index(char);
         let current_cycle_index = pos % LEN as i64;
 
