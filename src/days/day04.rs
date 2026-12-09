@@ -1,3 +1,5 @@
+use rayon::prelude::*;
+
 fn determine_barcode_length(line: &str) -> usize {
     'outer: for length in 1..=line.len() {
         let mut template: Box<[char]> = line[0..length].chars().collect();
@@ -23,6 +25,7 @@ fn determine_barcode_length(line: &str) -> usize {
 pub fn part_1(input: &str) -> Option<i64> {
     let total = input
         .lines()
+        .par_bridge()
         .map(|line| determine_barcode_length(line) as i64)
         .sum();
 
