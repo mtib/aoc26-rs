@@ -10,6 +10,7 @@ mod day05;
 mod day06;
 mod day07;
 mod day08;
+mod day09;
 
 #[allow(dead_code)]
 fn make_typed<T: Display + 'static>(
@@ -54,5 +55,6 @@ pub fn get_implementations() -> Vec<StringPartImplementation> {
         make_value(7, 2, day07::part_2),
         make_value(8, 1, day08::part_1),
         make_value(8, 2, day08::part_2),
+        make_value(9, 1, day09::part_1),
     ]
 }
