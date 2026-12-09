@@ -110,7 +110,7 @@ impl RunResult {
 fn format_result(result: &RunResult, implementation: &StringPartImplementation) -> String {
     let day = implementation.day();
     let part = implementation.part();
-    let prefix = format!("D{}.{}", day, part.as_num());
+    let prefix = format!("{}_{}", day, part.as_num());
     let suffix = match result {
         RunResult::Skipped => "skipped".to_owned(),
         RunResult::NotImplemented => "not implemented".to_owned(),
